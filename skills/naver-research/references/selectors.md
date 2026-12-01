@@ -14,6 +14,7 @@
 | Open API `blog.json&sort=sim` | 네이버 블로그 0~4% |
 | Open API `blog.json&sort=date` | 네이버 블로그 98~100% |
 | `search.shopping.naver.com` | HTTP 418 (봇 차단) |
+| `search.naver.com?query=` (통합검색) 쇼핑 영역 | 성공, 쇼핑 초기 상태 JSON 포함 (2026-12-01) |
 
 모바일 URL에 데스크톱 UA를 쓰면 PC판으로 리다이렉트돼 다시 빈 껍데기가 온다.
 `http.mjs`가 UA를 나눠 쓰는 이유다.
@@ -81,6 +82,35 @@ HTML 주석 안의 태그는 건너뛴다.
 **이미지 CDN**: `postfiles`는 쿼리 없이 원본을 주고, 썸네일 CDN(`mblogthumb`·`blogthumb`·`blogpfthumb`)은 `?type=`이 없으면 404다 — `?type=w800`을 붙인다.
 
 **소제목 0은 결측이 아니다**: 소제목 없이 쓰는 블로그가 많다.
+
+## 쇼핑 (search.naver.com 통합검색)
+
+2026-12-01 실측 기준이다.
+`ssc` 없이 `?query=`만 붙인 통합검색 HTML에 쇼핑 영역의 초기 상태가 블록마다 한 줄씩 박혀 있다.
+
+```
+naver.search.ext.newshopping["<블록>"]._INITIAL_STATE={...}\n
+```
+
+| 블록 | 경로 | 내용 |
+|---|---|---|
+| `catalog` | `initProps.catalogAnswer` | 가격비교 답변. `summaryInfo`(모델명·최저가·판매처 수·리뷰)와 `purchaseOptionInfo.purchaseOptions[].products[]`(옵션별 판매처 가격) |
+| `shopping` | `initProps.pagedSlot[].slots[].data` | 쇼핑 카드 8장. 앞 4장이 광고(`AD_CARD`/`AD`)였다 |
+| `nstore` | `initProps.products[]` | 스마트스토어 상품 4개 |
+
+모델이 특정되는 검색어("에어팟 프로 2세대")는 `catalog`+`nstore`, 일반 검색어("수제 딸기잼")는 `shopping`+`nstore`가 나왔다.
+상품 카드의 공통 필드는 `nvMid`·`productName`·`discountedSalePrice`·`mallName`·`productDeliveryInfo.deliveryFee`·`totalReviewCount`·`averageReviewScore`·`productUrl.pcUrl`이다.
+`cardType === 'CATALOG_CARD'`는 여러 판매처를 묶은 카드라 `mallName` 대신 `shoppingExtraInfo.mallCount`를 본다.
+
+복구할 때는 블록 이름부터 센다.
+
+```bash
+curl -s -A "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36" \
+  "https://search.naver.com/search.naver?query=수제%20딸기잼" -o /tmp/shop.html
+grep -o 'newshopping\["[a-zA-Z]*"\]._INITIAL_STATE' /tmp/shop.html | sort | uniq -c
+```
+
+0건이면 쇼핑 영역의 주입 방식이 바뀐 것이고, 블록은 있는데 상품이 비면 `initProps` 아래 필드명이 바뀐 것이다.
 
 ## 복구 절차
 

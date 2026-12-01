@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
 import { fetchText, openApi } from './lib/http.mjs';
-import { KST_DATE, parsePost, parseSearchResults, stripHtml, toAbsoluteDate, toMobileUrl } from './lib/parse.mjs';
+import { KST_DATE, parsePost, parseSearchResults, parseShopping, stripHtml, toAbsoluteDate, toMobileUrl } from './lib/parse.mjs';
 
 const PROXY = process.env.HTTPS_PROXY || process.env.https_proxy;
 const nodeFlags = process.allowedNodeEnvironmentFlags;
@@ -122,6 +122,9 @@ function pickEngine({ engine, sort, count }) {
   return count > CRAWL_PAGE_SIZE ? 'api' : 'crawl';
 }
 
+// 블로그명·판매처명에 |가 들어가는 일이 흔하다 — 한 셀만 이스케이프하면 그 행의 열이 통째로 밀린다
+const cell = (value) => String(value ?? '-').replace(/\|/g, '\\|');
+
 function renderSearchMd(query, items, engine, label = '블로그') {
   const lines = [
     `# 네이버 ${label} 검색: ${query}`,
@@ -131,8 +134,6 @@ function renderSearchMd(query, items, engine, label = '블로그') {
     `| # | ${label === '블로그' ? '블로거' : '출처'} | 발행일 | 제목 |`,
     '|---|---|---|---|',
   ];
-  // 블로그명에 |가 들어가는 일이 흔하다 — 한 셀만 이스케이프하면 그 행의 열이 통째로 밀린다
-  const cell = (value) => String(value ?? '-').replace(/\|/g, '\\|');
   for (const item of items) {
     const blogger = `${item.blogger || '-'}${item.isInfluencer ? ' (인플)' : ''}`;
     lines.push(`| ${item.rank} | ${cell(blogger)} | ${cell(item.publishedAt ?? item.postedText)} | [${cell(item.title)}](${item.url}) |`);
@@ -196,6 +197,35 @@ function renderRankMd(query, items) {
       ? `- 복수 노출 블로거: ${repeat.map(([name, n]) => `${name}(${n})`).join(', ')}`
       : '- 복수 노출 블로거: 없음',
   ].join('\n');
+}
+
+const won = (n) => `${n.toLocaleString('ko-KR')}원`;
+const fee = (n) => (n === 0 ? '무료' : n ? won(n) : '-');
+const review = (rating, count) => (count ? `${count.toLocaleString('ko-KR')}건${rating ? ` ★${rating}` : ''}` : '-');
+
+function renderShoppingMd(query, { catalog, items }) {
+  const lines = [`# 네이버 쇼핑 검색: ${query}`, ''];
+  if (catalog) {
+    lines.push(
+      `## 가격비교: [${cell(catalog.name)}](${catalog.url})`,
+      '',
+      `최저 ${won(catalog.lowestPrice)} · 판매처 ${catalog.mallCount}곳 · 리뷰 ${review(catalog.rating, catalog.reviews)}`,
+      '',
+      '| 옵션 | 판매처 | 가격 | 배송비 |',
+      '|---|---|---|---|',
+      ...catalog.offers.map((o) => `| ${cell(o.option)} | [${cell(o.mall)}](${o.url}) | ${won(o.price)} | ${fee(o.deliveryFee)} |`),
+      '',
+    );
+  }
+  lines.push(`## 상품 ${items.length}건`, '', '| # | 상품 | 가격 | 판매처 | 배송비 | 리뷰 |', '|---|---|---|---|---|---|');
+  for (const [index, item] of items.entries()) {
+    // 카탈로그 카드는 여러 판매처를 묶은 가격비교라 가격이 최저가다
+    const price = item.mallCount ? `최저 ${won(item.price)}` : won(item.price);
+    const mall = item.mallCount ? `가격비교 ${item.mallCount}곳` : item.mall;
+    lines.push(`| ${index + 1} | [${cell(item.name)}](${item.url}) | ${price} | ${cell(mall)} | ${fee(item.deliveryFee)} | ${review(item.rating, item.reviews)} |`);
+  }
+  lines.push('', '> 조회 시점 노출가다. 쿠폰·카드 할인·회원가는 반영되지 않는다.');
+  return lines.join('\n');
 }
 
 async function readPost(url) {
@@ -282,43 +312,31 @@ const COMMANDS = {
     return format === 'md' ? renderSearchMd(query, items, 'api', '뉴스') : { query, count: items.length, items };
   },
 
-  async shop({ positional, flags }) {
+  async shopping({ positional, flags }) {
     const query = positional[0];
-    if (!query) throw new Error('검색어가 필요합니다: naver.mjs shop "키워드"');
-    const sort = option(flags, 'sort', ['sim', 'date', 'asc', 'dsc'], 'sim');
+    if (!query) throw new Error('검색어가 필요합니다: naver.mjs shopping "에어팟 프로 2세대"');
+    const format = option(flags, 'format', ['json', 'md'], 'md');
     const count = positiveInt(flags, 'count', 10);
-    // 쇼핑은 페이지네이션을 두지 않았다 — API의 display 상한을 넘기면 정체불명의 400이 온다
-    if (count > API_PAGE_SIZE) throw new Error(`--count는 ${API_PAGE_SIZE} 이하여야 합니다`);
-    const body = await openApi('shop', { query, display: count, sort }).catch((error) => {
-      // 쇼핑은 애플리케이션에 따로 등록해야 열린다. 크롤 대체 경로는 search.shopping.naver.com이 418로 막는다
-      if (!error.message.includes('SE05')) throw error;
-      throw new Error(
-        '쇼핑 검색 API가 이 애플리케이션에 등록돼 있지 않습니다.\n' +
-          'https://developers.naver.com/apps → 내 애플리케이션 → API 설정에서 "검색"을 추가하세요.\n' +
-          '(search.shopping.naver.com 직접 크롤은 HTTP 418로 차단되므로 대체 경로가 없습니다)',
-      );
-    });
-    const items = body.items.map((raw, index) => ({
-      rank: index + 1,
-      title: stripHtml(raw.title),
-      url: raw.link,
-      price: Number(raw.lprice),
-      mall: raw.mallName,
-      brand: raw.brand || null,
-      category: [raw.category1, raw.category2, raw.category3].filter(Boolean).join(' > '),
-    }));
-    return { query, count: items.length, items };
+    // search.shopping.naver.com은 418로 막혀 있어 통합검색 HTML에 박힌 쇼핑 블록을 읽는다
+    const url = new URL('https://search.naver.com/search.naver');
+    url.searchParams.set('query', query);
+    const { catalog, items } = parseShopping(await fetchText(url.toString()));
+    if (!catalog && items.length === 0) {
+      throw new Error('쇼핑 결과가 없습니다 (통합검색에 쇼핑 영역이 뜨지 않는 검색어이거나 네이버가 페이지 구조를 바꾼 경우)');
+    }
+    const result = { catalog, items: items.slice(0, count) };
+    return format === 'md' ? renderShoppingMd(query, result) : { query, ...result };
   },
 };
 
-const USAGE = `네이버 리서치 — 검색·본문·이미지·순위 분석
+const USAGE = `네이버 리서치 — 검색·본문·이미지·순위 분석·쇼핑
 
   naver.mjs search <검색어> [--sort sim|date] [--count N] [--engine auto|crawl|api] [--format md]
   naver.mjs read <url...> [--format md]
   naver.mjs images <url> [--out DIR] [--max N]
   naver.mjs rank <검색어> [--top N] [--format json]
   naver.mjs news <검색어> [--sort date|sim] [--count N] [--format md]
-  naver.mjs shop <검색어> [--count N]`;
+  naver.mjs shopping <검색어> [--count N] [--format json]`;
 
 const { positional, flags } = parseArgs(process.argv.slice(2));
 const name = positional.shift() ?? '';

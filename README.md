@@ -1,6 +1,7 @@
 # naver-research
 
 Claude가 네이버 블로그를 검색하고 본문 전문까지 읽게 해 주는 스킬이다.
+네이버 쇼핑 가격비교·최저가 검색도 함께 들어 있다.
 Claude Code와 Claude 데스크톱 앱(Cowork) 양쪽에서 이 저장소 하나로 설치한다.
 
 만든 사람: 박상권 (ted)
@@ -19,9 +20,9 @@ Claude Code와 Claude 데스크톱 앱(Cowork) 양쪽에서 이 저장소 하나
 | 본문 전문 읽기 (PC·모바일 주소 모두) | 됨 | 됨 |
 | 상위노출 분석 | 됨 | 됨 |
 | 이미지 받기 (최대 가로 800px) | 됨 | 됨 |
+| 쇼핑 검색 (가격비교 최저가·판매처, 광고 제외) | 됨 | 됨 |
 | 뉴스 검색 | API 키 필요 | 안 됨 |
 | 최신순 31건 이상 대량 수집 (최대 1,000건) | API 키 필요 | 안 됨 |
-| 쇼핑 검색 | API 키 필요 | 안 됨 |
 
 ## 설치 — Claude 앱 (Cowork)
 
@@ -86,7 +87,7 @@ claude plugin install naver-research@naver-research
 
 ### 네이버 Open API 키 (선택)
 
-키는 뉴스 검색, 최신순 31건 이상 대량 수집, 쇼핑 검색에만 필요하다.
+키는 뉴스 검색과 최신순 31건 이상 대량 수집에만 필요하다.
 
 1. https://developers.naver.com/apps 에서 애플리케이션을 등록하고 사용 API로 "검색"을 고른다.
 2. 발급된 Client ID·Secret을 `~/.config/naver/.env`에 저장한다.
@@ -107,6 +108,7 @@ NAVER_CLIENT_SECRET=...
 - "이 블로그 글 요약해줘 https://blog.naver.com/..."
 - "'제주 렌트카' 상위노출 누가 먹고 있어?"
 - "이 글 사진 다 받아줘 https://blog.naver.com/..."
+- "에어팟 프로 2세대 네이버 최저가 찾아줘"
 
 ## 문제가 생기면
 
