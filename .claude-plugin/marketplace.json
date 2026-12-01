@@ -11,7 +11,7 @@
     {
       "name": "naver-research",
       "source": "./",
-      "description": "네이버 블로그 검색·본문 읽기·상위노출 분석·이미지 받기 (Claude Code · Claude 앱 Cowork)",
+      "description": "네이버 블로그 검색·본문 읽기·상위노출 분석·이미지 받기·쇼핑 가격비교 (Claude Code · Claude 앱 Cowork)",
       "author": {
         "name": "박상권 (ted)"
       },

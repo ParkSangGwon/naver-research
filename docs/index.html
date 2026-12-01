@@ -327,9 +327,9 @@ claude plugin install naver-research@naver-research</pre></div><button class="co
       </div>
     </details>
     <details>
-      <summary>네이버 API 키 등록 (선택 · 뉴스·대량 수집·쇼핑용)</summary>
+      <summary>네이버 API 키 등록 (선택 · 뉴스·대량 수집용)</summary>
       <div>
-        <p>키가 없어도 블로그 검색, 본문 읽기, 상위노출 분석, 이미지 받기는 됩니다.
+        <p>키가 없어도 블로그 검색, 본문 읽기, 상위노출 분석, 이미지 받기, 쇼핑 검색은 됩니다.
           키가 필요한 기능을 쓰는 순간 스킬이 발급 방법을 안내하며 멈춥니다.</p>
         <p>Claude Code에게 맡기려면 아래 프롬프트를 보냅니다.
           키 값은 채팅에 붙이지 말고 파일에 직접 넣으세요.</p>
@@ -363,9 +363,9 @@ NAVER_CLIENT_SECRET=">복사</button></div>
         <tr><td>본문 전문 읽기 (PC·모바일 주소 모두)</td><td><span class="pill yes">됨</span></td><td><span class="pill yes">됨</span></td></tr>
         <tr><td>상위노출 분석</td><td><span class="pill yes">됨</span></td><td><span class="pill yes">됨</span></td></tr>
         <tr><td>이미지 받기 (최대 가로 800px)</td><td><span class="pill yes">됨</span></td><td><span class="pill yes">됨</span></td></tr>
+        <tr><td>쇼핑 검색 (가격비교 최저가·판매처, 광고 제외)</td><td><span class="pill yes">됨</span></td><td><span class="pill yes">됨</span></td></tr>
         <tr><td>뉴스 검색</td><td><span class="pill key">API 키</span></td><td><span class="pill only">안 됨</span></td></tr>
         <tr><td>최신순 31건 이상 대량 수집</td><td><span class="pill key">API 키</span></td><td><span class="pill only">안 됨</span></td></tr>
-        <tr><td>쇼핑 검색</td><td><span class="pill key">API 키</span></td><td><span class="pill only">안 됨</span></td></tr>
       </tbody>
     </table>
   </div>
@@ -379,6 +379,7 @@ NAVER_CLIENT_SECRET=">복사</button></div>
     <li><span class="say">이 블로그 글 요약해줘 https://blog.naver.com/…</span><span class="does">본문 전문을 읽고 요약</span></li>
     <li><span class="say">'제주 렌트카' 상위노출 누가 먹고 있어?</span><span class="does">상위 30건 순위표와 인플루언서 비율·발행 시점 분석</span></li>
     <li><span class="say">이 글 사진 다 받아줘 https://blog.naver.com/…</span><span class="does">Claude Code는 현재 폴더 images/에 저장, Claude 앱은 zip으로 묶어 대화에 첨부</span></li>
+    <li><span class="say">에어팟 프로 2세대 네이버 최저가 찾아줘</span><span class="does">가격비교 최저가와 판매처별 가격, 상품 목록 정리</span></li>
   </ul>
 </section>
 

@@ -199,3 +199,74 @@ export function parsePost(html) {
     paragraphCount: (body.match(/se-module-text/g) ?? []).length,
   };
 }
+
+const OFFER_LIMIT = 10;
+
+// 통합검색 쇼핑 블록은 naver.search.ext.newshopping["<블록>"]._INITIAL_STATE={...} 한 줄씩이다
+// catalog: 가격비교 답변(판매처별 가격), shopping: 쇼핑 카드 8장(광고 포함), nstore: 스마트스토어 상품 4개
+function parseShoppingBlocks(html) {
+  const blocks = {};
+  for (const m of html.matchAll(/newshopping\["(\w+)"\]\._INITIAL_STATE=/g)) {
+    const start = m.index + m[0].length;
+    try {
+      blocks[m[1]] = JSON.parse(html.slice(start, html.indexOf('\n', start)).trim()).initProps;
+    } catch {
+      // 블록 하나가 깨져도 나머지는 쓴다
+    }
+  }
+  return blocks;
+}
+
+function shoppingProduct(p) {
+  const catalog = p.cardType === 'CATALOG_CARD';
+  return {
+    id: String(p.nvMid),
+    name: stripHtml(p.productName),
+    price: p.discountedSalePrice,
+    mall: catalog ? null : p.mallName,
+    mallCount: catalog ? (p.shoppingExtraInfo?.mallCount ?? null) : null,
+    deliveryFee: p.productDeliveryInfo?.deliveryFee ?? null,
+    reviews: p.totalReviewCount,
+    rating: p.averageReviewScore,
+    url: p.productUrl?.pcUrl || p.productClickUrl.pcUrl,
+  };
+}
+
+export function parseShopping(html) {
+  const blocks = parseShoppingBlocks(html);
+
+  let catalog = null;
+  const answer = blocks.catalog?.catalogAnswer;
+  if (answer) {
+    const s = answer.summaryInfo;
+    const offers = (answer.purchaseOptionInfo?.purchaseOptions ?? []).flatMap((option) =>
+      option.products.map((p) => ({ option: option.name, mall: p.mallName, price: p.discountedSalePrice, deliveryFee: p.deliveryFee, url: p.crUrl })),
+    );
+    catalog = {
+      id: String(answer.nvMid),
+      name: s.modelName,
+      lowestPrice: s.lowestPrice,
+      mallCount: s.productCount,
+      reviews: s.reviewCount,
+      rating: s.reviewScore,
+      url: s.crUrl,
+      offers: offers.sort((a, b) => a.price - b.price).slice(0, OFFER_LIMIT),
+    };
+  }
+
+  // 광고 카드는 최저가·구매처 판단을 흐리므로 뺀다
+  const raw = [
+    ...(blocks.shopping?.pagedSlot ?? []).flatMap((page) => page.slots.map((slot) => slot.data)),
+    ...(blocks.nstore?.products ?? []),
+  ];
+  const seen = new Set(catalog ? [catalog.id] : []);
+  const items = [];
+  for (const p of raw) {
+    if (!p?.productName || p.sourceType === 'AD' || p.cardType === 'AD_CARD') continue;
+    const item = shoppingProduct(p);
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    items.push(item);
+  }
+  return { catalog, items };
+}
